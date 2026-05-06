@@ -1,0 +1,129 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider     = "mysql"
+  url          = env("DATABASE_URL")
+  relationMode = "prisma"
+}
+
+model User {
+  id                 Int       @id @default(autoincrement())
+  username           String    @unique @db.VarChar(50)
+  email              String    @unique @db.VarChar(255)
+  passwordHash       String    @db.VarChar(255)
+  bio                String?   @db.Text
+  avatarUrl          String?   @db.VarChar(500)
+  xpPoints           Int       @default(0)
+  level              Int       @default(1)
+  studyStreak        Int       @default(0)
+  lastStudyDate      DateTime? @db.Date
+  resetToken         String?   @db.VarChar(255)
+  resetTokenExpires  DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  rooms         Room[]         @relation("RoomCreator")
+  roomMembers   RoomMember[]
+  studySessions StudySession[]
+  chatMessages  ChatMessage[]
+  achievements  Achievement[]
+  notifications Notification[]
+
+  @@map("users")
+}
+
+model Room {
+  id           Int      @id @default(autoincrement())
+  name         String   @db.VarChar(100)
+  description  String?  @db.Text
+  capacity     Int      @default(10)
+  isPrivate    Boolean  @default(false)
+  passwordHash String?  @db.VarChar(255)
+  timerState   Json?
+  creatorId    Int
+  createdAt    DateTime @default(now())
+
+  creator      User           @relation("RoomCreator", fields: [creatorId], references: [id])
+  members      RoomMember[]
+  sessions     StudySession[]
+  messages     ChatMessage[]
+
+  @@index([creatorId])
+  @@map("rooms")
+}
+
+model RoomMember {
+  id       Int      @id @default(autoincrement())
+  roomId   Int
+  userId   Int
+  joinedAt DateTime @default(now())
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, userId])
+  @@index([roomId])
+  @@index([userId])
+  @@map("room_members")
+}
+
+model StudySession {
+  id              Int      @id @default(autoincrement())
+  userId          Int
+  roomId          Int
+  durationMinutes Int
+  sessionType     String   @db.VarChar(10) // 'focus' | 'break'
+  completed       Boolean  @default(false)
+  startedAt       DateTime
+  endedAt         DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([roomId])
+  @@map("study_sessions")
+}
+
+model ChatMessage {
+  id        Int      @id @default(autoincrement())
+  roomId    Int
+  userId    Int
+  message   String   @db.Text
+  createdAt DateTime @default(now())
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([roomId])
+  @@map("chat_messages")
+}
+
+model Achievement {
+  id       Int      @id @default(autoincrement())
+  userId   Int
+  badgeKey String   @db.VarChar(100)
+  earnedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, badgeKey])
+  @@index([userId])
+  @@map("achievements")
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  type      String   @db.VarChar(50)
+  message   String   @db.Text
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("notifications")
+}
